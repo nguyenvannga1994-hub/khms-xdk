@@ -120,6 +120,10 @@
     }
   };
 
+  /* ---------------- thống kê truy cập ---------------- */
+  let vid = ''; try { vid = localStorage.getItem('khms-vid') || ''; if (!/^[\w-]{6,40}$/.test(vid)) { vid = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('khms-vid', vid); } } catch (e) { vid = ''; }
+  try { if (!sessionStorage.getItem('khms-hit')) { sessionStorage.setItem('khms-hit', '1'); fetch('/api/hit', { method: 'POST', headers: H, body: JSON.stringify({ vid }), keepalive: true }).catch(() => { }); } } catch (e) { }
+
   /* ---------------- người dùng / đăng nhập ---------------- */
   const user = { async id() { await refresh(); return canWrite ? 'editor' : null; }, async can(p) { await refresh(); return p === 'data.write' ? canWrite : true; } };
 
@@ -133,7 +137,31 @@ body.shooting #khAuth{display:none!important}
 #khLog input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c5ccd8;border-radius:8px;font-size:15px}
 #khLog .r{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 #khLog button{padding:8px 14px;border-radius:8px;border:1px solid #c5ccd8;background:#fff;cursor:pointer;font-weight:600}
-#khLog button[type=submit]{background:#1e3a5f;color:#fff;border-color:#1e3a5f}#khLog .e{color:#c0392b;font-size:12.5px;min-height:16px;margin-top:6px}`;
+#khLog button[type=submit]{background:#1e3a5f;color:#fff;border-color:#1e3a5f}#khLog .e{color:#c0392b;font-size:12.5px;min-height:16px;margin-top:6px}
+#khStatB{position:fixed;bottom:12px;z-index:9000;font:600 12px/1 system-ui,sans-serif;background:#0c8a80;color:#fff;border:0;border-radius:999px;padding:9px 14px;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
+body.shooting #khStatB{display:none!important}body:has(.ovl,.modal,#khStat) #khStatB{display:none}
+#khStat{position:fixed;inset:0;z-index:9500;background:rgba(15,25,40,.45);display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.4 system-ui,sans-serif;color:#12302c}
+#khStat .bx{background:#fff;border-radius:16px;width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:18px 20px 20px}
+#khStat .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}#khStat h3{margin:0;font-size:17px}
+#khStat .x{border:1px solid #c9d8d4;background:#fff;border-radius:8px;width:32px;height:32px;font-size:18px;cursor:pointer;line-height:1}
+#khStat .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#khStat .c{border:1.5px solid #0c8a80;border-radius:12px;padding:10px 12px;background:#f3fbf9}
+#khStat .c h4{margin:0 0 6px;font-size:12.5px;color:#0c8a80;text-transform:uppercase;letter-spacing:.03em}
+#khStat .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 0;font-size:13px;color:#4c625d}#khStat .row b{font-size:20px;color:#12302c;font-variant-numeric:tabular-nums}
+#khStat .row.s b{font-size:14px}
+#khStat .sec{margin-top:16px}#khStat .sec h5{margin:0 0 8px;font-size:13.5px}
+#khStat .ch{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:130px;padding-top:16px;border-bottom:1px solid #dbe8e4}
+#khStat .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+#khStat .bar{width:70%;max-width:26px;border-radius:5px 5px 0 0;background:#9fd9cf;position:relative;min-height:2px}#khStat .bar i{position:absolute;left:0;right:0;bottom:0;background:#0c8a80;border-radius:5px 5px 0 0}
+#khStat .col span{position:absolute;top:-16px;font-size:10.5px;font-weight:700;color:#12302c}
+#khStat .xl{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;font-size:10px;color:#6b807b;text-align:center;margin-top:3px}
+#khStat .lg{display:flex;gap:14px;font-size:12px;color:#4c625d;margin-top:6px}#khStat .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#khStat table{width:100%;border-collapse:collapse;font-size:12.5px}#khStat th,#khStat td{text-align:left;padding:6px 6px;border-bottom:1px solid #e6efec;white-space:nowrap}#khStat th{color:#5d736e;font-weight:600;font-size:11.5px}
+#khStat .tw{overflow:auto;max-height:260px;border:1px solid #e6efec;border-radius:10px}#khStat .ok{color:#0c8a80;font-weight:700}#khStat .no{color:#d9452b;font-weight:700}
+#khStat .nt{font-size:11.5px;color:#6b807b;margin-top:10px}
+#khStat table{min-width:0!important;width:100%!important;table-layout:auto!important}#khStat th,#khStat td{width:auto!important;min-width:0!important;position:static!important;background:none!important}#khStat thead th{background:#f3fbf9!important;position:sticky!important;top:0}
+@media (max-width:640px){#khStat{padding:8px}#khStat .bx{padding:14px}#khStat .g{grid-template-columns:1fr}#khStat .c{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:9px 12px}#khStat .c h4{grid-column:1/-1;margin-bottom:2px}#khStat .row{flex-direction:column-reverse;align-items:flex-start;gap:0;font-size:12px;padding:3px 0}#khStat .row b,#khStat .row.s b{font-size:18px}#khStat .row.s b{font-size:15px}#khStatB .t{display:none}#khStat .ch,#khStat .xl{grid-template-columns:repeat(7,minmax(0,1fr))}#khStat .col.o,#khStat .xl .o{display:none}#khStatB{padding:8px 12px}}
+@media (prefers-color-scheme:dark){#khStat .bx{background:#15211f;color:#e6f2ef}#khStat .c{background:#132522}#khStat .row b{color:#e6f2ef}#khStat .col span{color:#e6f2ef}#khStat .x{background:#15211f;color:#e6f2ef}}`;
   document.head.appendChild(css);
   let authBtn = null;
   function paintAuth() {
@@ -142,6 +170,40 @@ body.shooting #khAuth{display:none!important}
     authBtn.textContent = canWrite ? '✓ Đang sửa · Đăng xuất' : '🔒 Đăng nhập để sửa';
     authBtn.classList.toggle('on', canWrite);
     const rb = document.getElementById('bRestore'); if (rb) rb.classList.toggle('hide', !canWrite);
+    let sb = document.getElementById('khStatB');
+    if (canWrite && !sb) { sb = document.createElement('button'); sb.id = 'khStatB'; sb.type = 'button'; sb.innerHTML = '📊 Thống kê<span class="t"> truy cập</span>'; sb.addEventListener('click', openStats); document.body.appendChild(sb); }
+    if (sb) { sb.hidden = !canWrite; requestAnimationFrame(() => { sb.style.left = (12 + authBtn.offsetWidth + 8) + 'px'; }); }
+  }
+  const fmtD = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const dow = d => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(d + 'T00:00:00Z').getUTCDay()];
+  const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  async function openStats() {
+    if (document.getElementById('khStat')) return;
+    const w = document.createElement('div'); w.id = 'khStat'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Thống kê truy cập');
+    w.innerHTML = '<div class="bx"><div class="hd"><h3>Thống kê truy cập</h3><button class="x" type="button" data-x aria-label="Đóng">×</button></div><p>Đang tải…</p></div>';
+    document.body.appendChild(w);
+    const close = () => { w.remove(); document.removeEventListener('keydown', esc, true); };
+    const esc = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } };
+    document.addEventListener('keydown', esc, true);
+    w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-x]')) close(); });
+    let j; try { const r = await fetch('/api/stats', { cache: 'no-store', credentials: 'same-origin' }); j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); }
+    catch (x) { w.querySelector('p').textContent = 'Không tải được thống kê: ' + x.message; return; }
+    const D = j.days, T = D[D.length - 1], Y = D[D.length - 2] || {}, W = D.slice(-7), sum = (a, k) => a.reduce((s, x) => s + x[k], 0);
+    const last = D.slice(-14), mx = Math.max(1, ...last.map(x => Math.max(x.uv, x.lu)));
+    const card = (t, rows) => `<div class="c"><h4>${t}</h4>${rows.map(([l, v, sm]) => `<div class="row${sm ? ' s' : ''}"><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
+    const bars = last.map((x, i) => `<div class="col${i < 7 ? ' o' : ''}" title="${fmtD(x.d)}: ${x.uv} người truy cập · ${x.visits} lượt mở · ${x.lu} người đăng nhập sửa"><span>${x.uv || ''}</span><div class="bar" style="height:${x.uv / mx * 100}%"><i style="height:${x.uv ? x.lu / x.uv * 100 : 0}%"></i></div></div>`).join('');
+    const xl = last.map((x, i) => `<div class="${i < 7 ? 'o' : ''}">${dow(x.d)}<br>${fmtD(x.d)}</div>`).join('');
+    const rows = j.log.map(e => { const t = new Date(e.t + 7 * 3600e3).toISOString(); return `<tr><td>${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 16)}</td><td class="${e.ok ? 'ok' : 'no'}">${e.ok ? '✓ Thành công' : '✗ Sai mật khẩu'}</td><td>${escH(e.dev)}</td><td>${escH([e.br, e.os].filter(Boolean).join(' · '))}</td><td>${escH(e.city || '')}</td><td>${escH(e.vid ? '#' + e.vid : '')}</td></tr>`; }).join('') || '<tr><td colspan="6">Chưa có lượt đăng nhập nào được ghi nhận.</td></tr>';
+    w.querySelector('.bx').innerHTML = `<div class="hd"><h3>Thống kê truy cập</h3><button class="x" type="button" data-x aria-label="Đóng">×</button></div>
+      <div class="g">
+        ${card('Hôm nay · ' + fmtD(T.d), [['Người truy cập', T.uv], ['Người đăng nhập sửa', T.lu], ['Lượt mở trang', T.visits, 1], ['Lượt đăng nhập', T.logins, 1]])}
+        ${card('7 ngày qua', [['Người truy cập', j.week.uv], ['Người đăng nhập sửa', j.week.lu], ['Lượt mở trang', sum(W, 'visits'), 1], ['Lượt đăng nhập', sum(W, 'logins'), 1]])}
+        ${card('30 ngày qua', [['Người truy cập', j.month.uv], ['Người đăng nhập sửa', j.month.lu], ['Lượt mở trang', sum(D, 'visits'), 1], ['Đăng nhập sai', sum(D, 'fails'), 1]])}
+      </div>
+      <div class="sec"><h5>Người truy cập theo ngày</h5><div class="ch">${bars}</div><div class="xl">${xl}</div>
+        <div class="lg"><span><i style="background:#9fd9cf"></i>Người truy cập</span><span><i style="background:#0c8a80"></i>Trong đó đăng nhập sửa</span></div></div>
+      <div class="sec"><h5>Lịch sử đăng nhập gần đây</h5><div class="tw"><table><thead><tr><th>Thời gian</th><th>Kết quả</th><th>Thiết bị</th><th>Trình duyệt</th><th>Nơi</th><th>Mã máy</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+      <p class="nt">“Người” được đếm theo từng trình duyệt/thiết bị (mỗi máy tính hoặc điện thoại tính là 1 người, kể cả mở nhiều lần trong ngày). Vì mọi người dùng chung một mật khẩu nên không phân biệt được tên; “Mã máy” giúp nhận ra cùng một thiết bị. Số liệu bắt đầu được ghi từ khi cập nhật bản này; hôm qua: ${Y.uv || 0} người truy cập.</p>`;
   }
   async function onAuth() {
     if (canWrite) { if (!confirm('Đăng xuất khỏi chế độ sửa?')) return; await fetch('/api/logout', { method: 'POST', headers: H }); location.reload(); return; }
@@ -151,7 +213,7 @@ body.shooting #khAuth{display:none!important}
     w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); });
     w.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault(); const b = w.querySelector('[type=submit]'); b.disabled = true;
-      try { await api('/api/login', { password: inp.value }); location.reload(); }
+      try { await api('/api/login', { password: inp.value, vid }); location.reload(); }
       catch (x) { w.querySelector('.e').textContent = x.message; b.disabled = false; inp.select(); }
     });
   }
