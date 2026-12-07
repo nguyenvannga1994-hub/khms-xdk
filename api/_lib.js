@@ -39,6 +39,7 @@ function memCmd([c, k, ...a]) {
   const h = mem.get(k) instanceof Map ? mem.get(k) : new Map();
   if (c === 'HGETALL') { const o = []; for (const [f, v] of h) o.push(f, v); return o; }
   if (c === 'HGET') return h.has(a[0]) ? h.get(a[0]) : null;
+  if (c === 'HMGET') return a.map(f => h.has(f) ? h.get(f) : null);
   if (c === 'HSET') { for (let i = 0; i < a.length; i += 2) h.set(a[i], a[i + 1]); mem.set(k, h); return 1; }
   if (c === 'HDEL') { h.delete(a[0]); mem.set(k, h); return 1; }
   throw new Error('mem: ' + c);
