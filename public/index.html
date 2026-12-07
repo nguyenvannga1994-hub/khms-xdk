@@ -1090,6 +1090,8 @@ p.foot.bk .btn{font-size:9.5px!important;min-height:20px!important;padding:2px 8
 @media (max-width:380px){.tbar .acts>select{font-size:12px!important;padding:0 19px 0 7px!important;background-position:right 5px center!important;background-size:10px!important}.tbar .acts>#bClear{font-size:12px!important;padding:0 8px!important}.tbar .acts{gap:5px!important}}
 .upt .upb>ul.up{padding-bottom:64px;margin:0}
 @media (max-width:640px){.upt .upb>ul.up{padding-bottom:40px}}
+.tco{display:none}@media (hover:none){.hvo{display:none}.tco{display:inline}}
+@media (max-width:700px){#sbNew{display:none!important}}
 </style>
 </head>
 <body>
@@ -1116,7 +1118,7 @@ p.foot.bk .btn{font-size:9.5px!important;min-height:20px!important;padding:2px 8
 </div><div class="waves"><svg class="w1" viewBox="0 0 2880 64" preserveAspectRatio="none" aria-hidden="true"><path fill="rgba(255,255,255,.5)" d="M0 26 C 240 6 480 6 720 34 S 1200 62 1440 34 S 1920 6 2160 34 S 2640 62 2880 34 V64 H0Z"/></svg><svg class="w2" viewBox="0 0 2880 64" preserveAspectRatio="none" aria-hidden="true"><path fill="rgba(255,255,255,.35)" d="M0 34 C 240 6 480 6 720 34 S 1200 62 1440 34 S 1920 6 2160 34 S 2640 62 2880 34 V64 H0Z"/></svg><svg class="w3" viewBox="0 0 2880 64" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--bg)" d="M0 34 C 240 6 480 6 720 34 S 1200 62 1440 34 S 1920 6 2160 34 S 2640 62 2880 34 V64 H0Z"/></svg></div>
 </section>
 
-<main class="wrap">
+<main class="wrap" id="pmain">
   <div class="kpis" id="kpis"></div>
   <div class="charts">
     <div class="card"><h2>Theo chủng loại đơn hàng</h2><p class="hint" id="hintA"></p><div id="cCat"></div>
@@ -1126,7 +1128,7 @@ p.foot.bk .btn{font-size:9.5px!important;min-height:20px!important;padding:2px 8
     <div class="card"><h2>Tình trạng triển khai</h2><p class="hint">Số PR theo tình trạng · bấm để lọc bảng</p><div id="cSt"></div></div>
     <div class="card span2"><h2>Theo đầu mối</h2><p class="hint">Tỷ lệ = Giá trị đã ký HĐ (đã triển khai) ÷ Khái toán các PR mỗi người phụ trách · không tính PR hủy</p><div id="cOwn"></div>
       <div class="leg"><span><i class="sw" style="background:var(--impl)"></i>Đã triển khai</span><span><i class="sw" style="background:var(--rest)"></i>Còn lại</span><span><i class="sw" style="background:var(--brick)"></i>Vượt khái toán</span></div></div>
-    <div class="card upc span2"><h2>Lịch theo dõi thời gian đơn hàng</h2><p class="hint">Hạn giao hàng theo HĐ và thông tin đã nhận hàng · rê chuột vào để dừng</p><div class="upw" id="upw"><div class="upt" id="up"></div></div></div>
+    <div class="card upc span2"><h2>Lịch theo dõi thời gian đơn hàng</h2><p class="hint">Hạn giao hàng theo HĐ và thông tin đã nhận hàng · <span class="hvo">rê chuột vào để dừng</span><span class="tco">chạm vào để dừng</span></p><div class="upw" id="upw"><div class="upt" id="up"></div></div></div>
   </div>
 
   <div class="tbar">
@@ -1391,6 +1393,7 @@ try{const y=localStorage.getItem('khms-year');if(y)S.year=y}catch(e){}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3400)}
 function banner(m){const b=$('banner');if(!m){b.classList.add('hide');return}b.textContent=m;b.classList.remove('hide')}
 function afterData(){if(!S.loaded)return;render();if(openId){const i=S.items.get(openId);if(!i)closeItem();else{renderFiles(i);renderSum(i)}}}
+
 const strip=o=>{const c={...o};delete c.id;return c};
 const stamp=o=>{o.updatedAt=Date.now();if(me)o.updatedBy=me;return o};
 const partIds=f=>f.chunks&&f.chunks.length?f.chunks:[f.id];
