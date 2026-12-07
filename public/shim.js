@@ -122,7 +122,22 @@
 
   /* ---------------- thống kê truy cập ---------------- */
   let vid = ''; try { vid = localStorage.getItem('khms-vid') || ''; if (!/^[\w-]{6,40}$/.test(vid)) { vid = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('khms-vid', vid); } } catch (e) { vid = ''; }
-  try { if (!sessionStorage.getItem('khms-hit')) { sessionStorage.setItem('khms-hit', '1'); fetch('/api/hit', { method: 'POST', headers: H, body: JSON.stringify({ vid }), keepalive: true }).catch(() => { }); } } catch (e) { }
+  (() => {
+    let hid = '', acc = 0;
+    try { hid = sessionStorage.getItem('khms-hid') || ''; acc = +sessionStorage.getItem('khms-dur') || 0; } catch (e) { }
+    if (!hid) {
+      hid = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      try { sessionStorage.setItem('khms-hid', hid); sessionStorage.setItem('khms-dur', '0'); } catch (e) { }
+      fetch('/api/hit', { method: 'POST', headers: H, body: JSON.stringify({ vid, hid }), keepalive: true }).catch(() => { });
+    }
+    // thời lượng xem = thời gian trang thực sự hiển thị trên màn hình (cộng dồn trong cùng tab)
+    let since = document.visibilityState === 'visible' ? Date.now() : 0, sent = -1;
+    const total = () => Math.round(acc + (since ? (Date.now() - since) / 1000 : 0));
+    const send = () => { const d = total(); try { sessionStorage.setItem('khms-dur', String(d)); } catch (e) { } if (d === sent) return; sent = d; fetch('/api/hit', { method: 'POST', headers: H, body: JSON.stringify({ hid, dur: d }), keepalive: true }).catch(() => { }); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!since) since = Date.now(); } else { if (since) { acc += (Date.now() - since) / 1000; since = 0; } send(); } });
+    addEventListener('pagehide', send);
+    setTimeout(send, 15000); setInterval(() => { if (since) send(); }, 60000);
+  })();
 
   /* ---------------- người dùng / đăng nhập ---------------- */
   const user = { async id() { await refresh(); return canWrite ? 'editor' : null; }, async can(p) { await refresh(); return p === 'data.write' ? canWrite : true; } };
@@ -160,18 +175,20 @@ body.shooting #khStatB{display:none!important}body:has(.ovl,.modal,#khStat) #khS
 #khStat .tw{overflow:auto;max-height:260px;border:1px solid #e6efec;border-radius:10px}#khStat .ok{color:#0c8a80;font-weight:700}#khStat .no{color:#d9452b;font-weight:700}
 #khStat .nt{font-size:11.5px;color:#6b807b;margin-top:10px}
 #khStat table{min-width:0!important;width:100%!important;table-layout:auto!important}#khStat th,#khStat td{width:auto!important;min-width:0!important;position:static!important;background:none!important}#khStat thead th{background:#f3fbf9!important;position:sticky!important;top:0}
-@media (max-width:640px){#khStat{padding:8px}#khStat .bx{padding:14px}#khStat .g{grid-template-columns:1fr}#khStat .c{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:9px 12px}#khStat .c h4{grid-column:1/-1;margin-bottom:2px}#khStat .row{flex-direction:column-reverse;align-items:flex-start;gap:0;font-size:12px;padding:3px 0}#khStat .row b,#khStat .row.s b{font-size:18px}#khStat .row.s b{font-size:15px}#khStatB .t{display:none}#khStat .ch,#khStat .xl{grid-template-columns:repeat(7,minmax(0,1fr))}#khStat .col.o,#khStat .xl .o{display:none}#khStatB{padding:8px 12px}}
+@media (max-width:640px){#khStat{padding:8px}#khStat .bx{padding:14px}#khStat .g{grid-template-columns:1fr}#khStat .c{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:9px 12px}#khStat .c h4{grid-column:1/-1;margin-bottom:2px}#khStat .row{flex-direction:column-reverse;align-items:flex-start;gap:0;font-size:12px;padding:3px 0}#khStat .row b,#khStat .row.s b{font-size:18px}#khStat .row.s b{font-size:15px}#khStat .ch,#khStat .xl{grid-template-columns:repeat(7,minmax(0,1fr))}#khStat .col.o,#khStat .xl .o{display:none}#khStatB{padding:8px 12px}}
+#khAuth i,#khStatB i{font-style:normal}#khStatB[hidden]{display:none!important}
+@media (max-width:640px){#khAuth,#khStatB{width:38px;height:38px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;font-size:16px;bottom:10px;opacity:.92}#khAuth .t,#khStatB .t{display:none}#khAuth{left:10px}}
 @media (prefers-color-scheme:dark){#khStat .bx{background:#15211f;color:#e6f2ef}#khStat .c{background:#132522}#khStat .row b{color:#e6f2ef}#khStat .col span{color:#e6f2ef}#khStat .x{background:#15211f;color:#e6f2ef}}`;
   document.head.appendChild(css);
   let authBtn = null;
   function paintAuth() {
     if (!document.body) return;
     if (!authBtn) { authBtn = document.createElement('button'); authBtn.id = 'khAuth'; authBtn.type = 'button'; authBtn.addEventListener('click', onAuth); document.body.appendChild(authBtn); }
-    authBtn.textContent = canWrite ? '✓ Đang sửa · Đăng xuất' : '🔒 Đăng nhập để sửa';
+    authBtn.innerHTML = canWrite ? '<i>✓</i><span class="t"> Đang sửa · Đăng xuất</span>' : '<i>🔒</i><span class="t"> Đăng nhập để sửa</span>'; authBtn.title = canWrite ? 'Đang sửa · bấm để đăng xuất' : 'Đăng nhập để sửa'; authBtn.setAttribute('aria-label', authBtn.title);
     authBtn.classList.toggle('on', canWrite);
     const rb = document.getElementById('bRestore'); if (rb) rb.classList.toggle('hide', !canWrite);
     let sb = document.getElementById('khStatB');
-    if (canWrite && !sb) { sb = document.createElement('button'); sb.id = 'khStatB'; sb.type = 'button'; sb.innerHTML = '📊 Thống kê<span class="t"> truy cập</span>'; sb.addEventListener('click', openStats); document.body.appendChild(sb); }
+    if (canWrite && !sb) { sb = document.createElement('button'); sb.id = 'khStatB'; sb.type = 'button'; sb.innerHTML = '<i>📊</i><span class="t"> Thống kê truy cập</span>'; sb.title = 'Thống kê truy cập'; sb.setAttribute('aria-label', 'Thống kê truy cập'); sb.addEventListener('click', openStats); document.body.appendChild(sb); }
     if (sb) { sb.hidden = !canWrite; requestAnimationFrame(() => { sb.style.left = (12 + authBtn.offsetWidth + 8) + 'px'; }); }
   }
   const fmtD = d => d.slice(8, 10) + '/' + d.slice(5, 7);
@@ -193,17 +210,23 @@ body.shooting #khStatB{display:none!important}body:has(.ovl,.modal,#khStat) #khS
     const card = (t, rows) => `<div class="c"><h4>${t}</h4>${rows.map(([l, v, sm]) => `<div class="row${sm ? ' s' : ''}"><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
     const bars = last.map((x, i) => `<div class="col${i < 7 ? ' o' : ''}" title="${fmtD(x.d)}: ${x.uv} người truy cập · ${x.visits} lượt mở · ${x.lu} người đăng nhập sửa"><span>${x.uv || ''}</span><div class="bar" style="height:${x.uv / mx * 100}%"><i style="height:${x.uv ? x.lu / x.uv * 100 : 0}%"></i></div></div>`).join('');
     const xl = last.map((x, i) => `<div class="${i < 7 ? 'o' : ''}">${dow(x.d)}<br>${fmtD(x.d)}</div>`).join('');
+    const fdur = x => x == null ? '—' : x < 60 ? x + ' giây' : x < 3600 ? Math.floor(x / 60) + ' phút' + (x % 60 && x < 600 ? ' ' + (x % 60) + ' giây' : '') : Math.floor(x / 3600) + ' giờ ' + Math.round(x % 3600 / 60) + ' phút';
+    const logged = new Set(j.log.filter(e => e.ok && e.vid).map(e => e.vid));
+    const vToday = (j.visits || []).filter(v => new Date(v.t + 7 * 3600e3).toISOString().slice(0, 10) === T.d && v.dur != null), v7 = (j.visits || []).filter(v => v.t > Date.now() - 7 * 864e5 && v.dur != null);
+    const avg = a => a.length ? Math.round(a.reduce((s, v) => s + v.dur, 0) / a.length) : null;
+    const vrows = (j.visits || []).map(v => { const t = new Date(v.t + 7 * 3600e3).toISOString(); return `<tr><td>${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 16)}</td><td><b>${fdur(v.dur)}</b></td><td>${escH(v.dev)}</td><td>${escH([v.br, v.os].filter(Boolean).join(' · '))}</td><td>${escH(v.city || '')}</td><td>${escH(v.vid ? '#' + v.vid : '')}${v.vid && logged.has(v.vid) ? ' <span class="ok" title="Máy này từng đăng nhập sửa">✓ sửa</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="6">Chưa có lượt truy cập nào được ghi nhận.</td></tr>';
     const rows = j.log.map(e => { const t = new Date(e.t + 7 * 3600e3).toISOString(); return `<tr><td>${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 16)}</td><td class="${e.ok ? 'ok' : 'no'}">${e.ok ? '✓ Thành công' : '✗ Sai mật khẩu'}</td><td>${escH(e.dev)}</td><td>${escH([e.br, e.os].filter(Boolean).join(' · '))}</td><td>${escH(e.city || '')}</td><td>${escH(e.vid ? '#' + e.vid : '')}</td></tr>`; }).join('') || '<tr><td colspan="6">Chưa có lượt đăng nhập nào được ghi nhận.</td></tr>';
     w.querySelector('.bx').innerHTML = `<div class="hd"><h3>Thống kê truy cập</h3><button class="x" type="button" data-x aria-label="Đóng">×</button></div>
       <div class="g">
-        ${card('Hôm nay · ' + fmtD(T.d), [['Người truy cập', T.uv], ['Người đăng nhập sửa', T.lu], ['Lượt mở trang', T.visits, 1], ['Lượt đăng nhập', T.logins, 1]])}
-        ${card('7 ngày qua', [['Người truy cập', j.week.uv], ['Người đăng nhập sửa', j.week.lu], ['Lượt mở trang', sum(W, 'visits'), 1], ['Lượt đăng nhập', sum(W, 'logins'), 1]])}
+        ${card('Hôm nay · ' + fmtD(T.d), [['Người truy cập', T.uv], ['Người đăng nhập sửa', T.lu], ['Lượt mở trang', T.visits, 1], ['Lượt đăng nhập', T.logins, 1], ['Xem trung bình / lượt', fdur(avg(vToday)), 1]])}
+        ${card('7 ngày qua', [['Người truy cập', j.week.uv], ['Người đăng nhập sửa', j.week.lu], ['Lượt mở trang', sum(W, 'visits'), 1], ['Lượt đăng nhập', sum(W, 'logins'), 1], ['Xem trung bình / lượt', fdur(avg(v7)), 1]])}
         ${card('30 ngày qua', [['Người truy cập', j.month.uv], ['Người đăng nhập sửa', j.month.lu], ['Lượt mở trang', sum(D, 'visits'), 1], ['Đăng nhập sai', sum(D, 'fails'), 1]])}
       </div>
       <div class="sec"><h5>Người truy cập theo ngày</h5><div class="ch">${bars}</div><div class="xl">${xl}</div>
         <div class="lg"><span><i style="background:#9fd9cf"></i>Người truy cập</span><span><i style="background:#0c8a80"></i>Trong đó đăng nhập sửa</span></div></div>
+      <div class="sec"><h5>Lịch sử truy cập gần đây</h5><div class="tw"><table><thead><tr><th>Giờ vào</th><th>Thời gian xem</th><th>Thiết bị</th><th>Trình duyệt</th><th>Nơi</th><th>Mã máy</th></tr></thead><tbody>${vrows}</tbody></table></div></div>
       <div class="sec"><h5>Lịch sử đăng nhập gần đây</h5><div class="tw"><table><thead><tr><th>Thời gian</th><th>Kết quả</th><th>Thiết bị</th><th>Trình duyệt</th><th>Nơi</th><th>Mã máy</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-      <p class="nt">“Người” được đếm theo từng trình duyệt/thiết bị (mỗi máy tính hoặc điện thoại tính là 1 người, kể cả mở nhiều lần trong ngày). Vì mọi người dùng chung một mật khẩu nên không phân biệt được tên; “Mã máy” giúp nhận ra cùng một thiết bị. Số liệu bắt đầu được ghi từ khi cập nhật bản này; hôm qua: ${Y.uv || 0} người truy cập.</p>`;
+      <p class="nt">“Người” được đếm theo từng trình duyệt/thiết bị (mỗi máy tính hoặc điện thoại tính là 1 người, kể cả mở nhiều lần trong ngày). Vì mọi người dùng chung một mật khẩu nên không phân biệt được tên; “Mã máy” giúp nhận ra cùng một thiết bị. “Thời gian xem” là lúc trang thực sự hiện trên màn hình (chuyển sang ứng dụng khác thì không tính), cập nhật mỗi phút nên lượt đang mở có thể còn tăng thêm. Lịch sử truy cập bắt đầu ghi từ khi cập nhật bản này; hôm qua: ${Y.uv || 0} người truy cập.</p>`;
   }
   async function onAuth() {
     if (canWrite) { if (!confirm('Đăng xuất khỏi chế độ sửa?')) return; await fetch('/api/logout', { method: 'POST', headers: H }); location.reload(); return; }
