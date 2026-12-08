@@ -1,4 +1,5 @@
 import { json, makeCookie, checkPassword, sameOrigin, pipeline, key, vnDay, cleanVid, clientInfo } from './_lib.js';
+import { checkUser } from './kho.js';
 const TTL = 400 * 86400;
 async function logAuth(req, ok, vid) {
   try {
@@ -15,7 +16,8 @@ export async function POST(req) {
   const ip = req.headers.get('x-forwarded-for') || 'x', t = tries.get(ip) || { n: 0, at: 0 };
   if (t.n >= 8 && Date.now() - t.at < 10 * 60e3) return json({ error: 'Sai quá nhiều lần, thử lại sau 10 phút.' }, 429);
   let pw = '', vid = ''; try { const b = await req.json(); pw = b.password; vid = cleanVid(b.vid); } catch { }
-  if (!checkPassword(pw)) { await logAuth(req, false, vid); tries.set(ip, { n: t.n + 1, at: Date.now() }); await new Promise(r => setTimeout(r, 600)); return json({ error: 'Mật khẩu không đúng.' }, 401); }
+  const au = !checkPassword(pw) ? checkUser('admindieukhien', pw) : null;
+  if (!checkPassword(pw) && !(au && au.role === 'editor')) { await logAuth(req, false, vid); tries.set(ip, { n: t.n + 1, at: Date.now() }); await new Promise(r => setTimeout(r, 600)); return json({ error: 'Mật khẩu không đúng.' }, 401); }
   tries.delete(ip);
   await logAuth(req, true, vid);
   return json({ ok: true }, 200, { 'Set-Cookie': makeCookie() });

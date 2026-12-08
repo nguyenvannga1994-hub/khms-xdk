@@ -1,4 +1,5 @@
 import { pipeline, redis, key, COLS, json, deny, canWrite, sameOrigin } from './_lib.js';
+import { sessionK } from './kho.js';
 // Nhận danh sách thao tác {op:set|update|delete, path:'col/id', data}
 export async function POST(req) {
   if (!sameOrigin(req)) return deny('Yêu cầu không hợp lệ.', 403);
@@ -10,6 +11,7 @@ export async function POST(req) {
   for (const op of ops) {
     const [col, id, extra] = String(op.path || '').split('/');
     if (!COLS.includes(col) || !id || extra !== undefined || !/^[\w.-]{1,120}$/.test(id)) return json({ error: 'Đường dẫn không hợp lệ: ' + op.path }, 400);
+    if (col === 'khms_settings' && id === 'kho2026') { const s = sessionK(req); if (!s || s.user !== 'admindieukhien') return json({ error: 'Chỉ tài khoản admindieukhien mới được Import Data tồn kho.' }, 403); }
     const k = key('col:' + col);
     if (op.op === 'delete') { out.push(['HDEL', k, id]); continue; }
     if (op.op !== 'set' && op.op !== 'update' && op.op !== 'merge') return json({ error: 'Thao tác lạ' }, 400);
