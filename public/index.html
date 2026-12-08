@@ -1558,6 +1558,7 @@ body.shooting .kstar{display:none}
 #kho .k5pt{fill:var(--pc);stroke:light-dark(#fff,#0f1828);stroke-width:2.5}#kho .k5pt:hover{r:7.5}
 #kho .k5p{font-size:12.5px;font-weight:800;fill:light-dark(#0e7490,#5fd4ea);paint-order:stroke;stroke:light-dark(#fff,#0f1828);stroke-width:4px;stroke-linejoin:round}
 #kho .klg6 .k5li{width:16px!important;height:3px!important;border-radius:2px;background:light-dark(#0e7490,#5fd4ea)!important;align-self:center}
+#kho td.kflash{animation:kflash 1.8s ease-out}@keyframes kflash{0%,35%{background:light-dark(#fff1b8,#4d3d1a);box-shadow:inset 0 0 0 2px #f5b54d}100%{box-shadow:inset 0 0 0 0 transparent}}
 #kho .k6rw{position:relative;height:118px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
 #kho .k6rt{position:absolute;left:0;right:0;top:0;will-change:transform}#kho .k6rw .k6l{padding:3px 0;max-height:none!important;overflow:visible!important}
 #kho .k6rw:hover .k6rt,#kho .k6rw.hold .k6rt{animation-play-state:paused!important}
@@ -2080,6 +2081,8 @@ function kRows(){const d=K.doc||kSeed();if(!d||!Array.isArray(d.rows))return[];
 const KCH=80;let kRH=[],kRN=0;
 function kChunk(arr){kRH=arr;kRN=K.lim>=1e9?arr.length:Math.min(KCH,arr.length);return arr.slice(0,kRN).join('')}
 function kMore(n){if(kRN>=kRH.length)return false;const tb=document.querySelector('#kho .ktb tbody');if(!tb)return false;const e=Math.min(kRH.length,kRN+(n||KCH));tb.insertAdjacentHTML('beforeend',kRH.slice(kRN,e).join(''));kRN=e;return true}
+khoRender=(orig=>function(...a){const sc=document.querySelector('#kho .kscroll'),sig0=K.sig,st=sc?{t:sc.scrollTop,l:sc.scrollLeft,n:kRN,y:window.scrollY}:null;const r=orig.apply(this,a);
+  if(st&&sig0&&sig0===K.sig){const sc2=document.querySelector('#kho .kscroll');if(sc2){let g=0;while(kRN<st.n&&g++<60&&kMore(KCH));sc2.scrollTop=st.t;sc2.scrollLeft=st.l;if(Math.abs(window.scrollY-st.y)>2)window.scrollTo(0,st.y)}}return r})(khoRender);
 document.addEventListener('scroll',e=>{const sc=e.target;if(!(sc&&sc.classList&&sc.classList.contains('kscroll')))return;if(sc.scrollTop+sc.clientHeight>sc.scrollHeight-900)kMore()},true);
 /* ===== tài khoản Planner (chỉ cho trang tồn kho, chỉ trên bản Vercel) ===== */
 const kff=v=>ty(v).replace(' tỷ','tỷ').replace(' tr','tr');
@@ -2104,11 +2107,11 @@ function kLoginDlg(){const w=document.createElement('div');w.className='kdlg';w.
   w.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const b=w.querySelector('[type=submit]');b.disabled=true;
     try{const j=await kPost({action:'login',user:w.querySelector('[name=u]').value,password:w.querySelector('[name=p]').value});w.remove();if(KV&&j.me&&j.me.role==='editor'){location.reload();return}K.me=j.me;await kSync();khoRender();toast('Xin chào '+(j.me.pl||j.me.user)+' · bấm vào ô số có nền nhấn để cập nhật')}
     catch(x){w.querySelector('.e').textContent=x.message;b.disabled=false}})}
-function kEditCell(td){const[code,f]=td.dataset.ked.split('|');const r=kRows().find(x=>x.code===code);if(!r)return;K.editing=true;
+function kEditCell(td){const[code,f]=td.dataset.ked.split('|');const r=kRows().find(x=>x.code===code);if(!r)return;K.editing=true;K.pin={sig:K.sig,m:new Map((K.order||[]).map((c,i)=>[c,i]))};
   const old=r[f];td.classList.add('kediting');td.innerHTML=`<input type="number" min="0" step="any" value="${old||0}" class="kedin" aria-label="${KEN[f]}">`;const inp=td.querySelector('input');inp.focus();inp.select();
   let done=false;const fin=async save=>{if(done)return;done=true;const v=inp.value.trim();
     if(save&&v!==''&&+v!==+old){try{td.innerHTML='<span class="kesp">…</span>';const j=await kPost({action:'set',code,field:f,value:+v});K.ed[code]=j.edit;toast(`${code} · ${KEN[f]}: ${kq(old)} → ${kq(+v)}`);kSync()}catch(x){toast('Không lưu được: '+x.message)}}
-    K.editing=false;khoRender()};
+    K.editing=false;khoRender();const nt=document.querySelector(`#kho td[data-ked="${CSS.escape(code+'|'+f)}"]`);if(nt){nt.classList.add('kflash');setTimeout(()=>nt.classList.remove('kflash'),1800);const sc=nt.closest('.kscroll'),rb=nt.getBoundingClientRect(),rs=sc&&sc.getBoundingClientRect();if(sc&&(rb.top<rs.top+60||rb.bottom>rs.bottom))nt.scrollIntoView({block:'center',inline:'nearest'})}};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false)}});
   inp.addEventListener('blur',()=>fin(true))}
 function kConfirm(html){return new Promise(res=>{const w=document.createElement('div');w.className='kdlg';w.innerHTML=`<form><h3>Chuyển Planner</h3><p style="color:var(--ink);font-size:14px;line-height:1.5">${html}</p><div class="r"><button type="button" data-x>Hủy</button><button type="submit">Chuyển</button></div></form>`;
@@ -2233,6 +2236,7 @@ function khoRender(){
   const top=vis.filter(r=>r.vcl>0).sort((a,b)=>b.vcl-a.vcl).slice(0,10),mxt=Math.max(1,...top.map(r=>r.vcl));
   // bảng
   const sk=K.sort.k,sd=K.sort.d,rows=vis.slice().sort((a,b)=>{const x=a[sk],y=b[sk];if(typeof x==='string')return sd*String(x).localeCompare(String(y),'vi',{numeric:true});return sd*((x??-1)-(y??-1))});
+  const ksig=JSON.stringify([K.f,K.sort,K.cs&&K.cs.label]);if(K.pin&&K.pin.sig===ksig){const P=K.pin.m;rows.sort((a,b)=>(P.has(a.code)?P.get(a.code):1e9)-(P.has(b.code)?P.get(b.code):1e9))}else K.pin=null;K.order=rows.map(r=>r.code);K.sig=ksig;
   const shown=rows;
   const th=(k,t,c='')=>`<th class="${c}${sk===k?' srt':''}" data-ksort="${k}" title="Bấm để sắp xếp">${t}${sk===k?(sd>0?' ▲':' ▼'):''}</th>`;
   const msb=(k,lab,opts)=>{const sel=K.f[k]?K.f[k].split(FSEP):[];return`<button class="kmsb${sel.length?' on':''}" type="button" data-kms="${k}" data-opts="${esc(JSON.stringify(opts))}">${sel.length?(sel.length===1?esc(sel[0]):sel.length+' mục'):lab}<i>▾</i></button>`};
