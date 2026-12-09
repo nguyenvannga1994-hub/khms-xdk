@@ -94,6 +94,7 @@ export async function POST(req) {
     if (!last || last.v !== cur.pl) return json({ error: 'Không tìm thấy lần chuyển gần nhất.' }, 400);
     if (me.role !== 'editor' && last.u !== me.user) return json({ error: 'Chỉ người đã chuyển hoặc quản trị mới hoàn tác được.' }, 403);
     const now = Date.now(), next = { ...cur, by: me.user, at: now }; if (last.old === base.pl) delete next.pl; else next.pl = last.old;
+    next.mv = [...(cur.mv || []), { f: cur.pl, to: last.old, t: now, u: me.user, undo: 1 }].slice(-30);
     await pipeline([['HSET', k, code, JSON.stringify(next)], ['LPUSH', key('kho:log'), JSON.stringify({ t: now, u: me.user, pl: last.old, code, f: 'pl', old: cur.pl, v: last.old, pr: base.pr, undo: 1 })], ['LTRIM', key('kho:log'), 0, 4999], ['INCR', key('rev')]]);
     return json({ ok: true, edit: next });
   }
@@ -106,7 +107,7 @@ export async function POST(req) {
     if (b.action === 'approve' && me.role !== 'editor') return json({ error: 'Chỉ admindieukhien mới duyệt được.' }, 403);
     if (b.action === 'reject' && me.role !== 'editor' && rq.by !== me.user) return json({ error: 'Chỉ người đề nghị hoặc admindieukhien mới hủy được.' }, 403);
     const next = { ...cur, by: me.user, at: now }; delete next.req;
-    if (b.action === 'approve') { if (rq.to === base.pl) delete next.pl; else next.pl = rq.to; }
+    if (b.action === 'approve') { if (rq.to === base.pl) delete next.pl; else next.pl = rq.to; next.mv = [...(cur.mv || []), { f: owner, to: rq.to, t: now, u: me.user, rq: rq.by }].slice(-30); }
     const lg = { t: now, u: me.user, pl: owner, code, f: b.action === 'approve' ? 'pl' : 'rej', old: owner, v: rq.to, pr: base.pr, rq: rq.by };
     await pipeline([['HSET', k, code, JSON.stringify(next)], ['LPUSH', key('kho:log'), JSON.stringify(lg)], ['LTRIM', key('kho:log'), 0, 4999], ['INCR', key('rev')]]);
     return json({ ok: true, edit: next });
@@ -130,7 +131,7 @@ export async function POST(req) {
     }
     const old = f === 'pl' ? owner : (cur && cur[f] !== undefined ? cur[f] : base[f]);
     const val = f === 'pl' ? v : Math.round(v * 1000) / 1000, now = Date.now();
-    const next = { ...(cur || {}), [f]: val, by: me.user, at: now }; if (f === 'pl') { if (val === base.pl) delete next.pl; delete next.req; }
+    const next = { ...(cur || {}), [f]: val, by: me.user, at: now }; if (f === 'pl') { if (val === base.pl) delete next.pl; delete next.req; next.mv = [...((cur && cur.mv) || []), { f: owner, to: val, t: now, u: me.user }].slice(-30); }
     await pipeline([['HSET', k, code, JSON.stringify(next)], ['LPUSH', key('kho:log'), JSON.stringify({ t: now, u: me.user, pl: owner, code, f, old, v: val, pr: base.pr })], ['LTRIM', key('kho:log'), 0, 4999], ['INCR', key('rev')]]);
     return json({ ok: true, edit: next });
   }
