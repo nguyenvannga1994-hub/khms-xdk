@@ -53,7 +53,7 @@ const PLS = ['Lý Ngọc Lĩnh', 'Võ Quang Minh', 'Nguyễn Thanh Hải', 'Plan
 async function baseRow(code) {
   try {
     const raw = await redis('HGET', key('col:khms_settings'), 'kho2026');
-    if (raw) { const d = JSON.parse(raw).data || {}; const r = (d.rows || []).find(x => x[0] === code); if (r) return { pl: r[2], kh: +r[3] || 0, pr: +r[4] || 0, dx: +r[5] || 0, ck: +r[6] || 0, kk: +r[12] || 0, kdm: +r[13] || 0, at: +d.updatedAt || 0 }; return null; }
+    if (raw) { const d = JSON.parse(raw).data || {}; const r = (d.rows || []).find(x => x[0] === code); const sp = d.stock && d.stock[code]; if (r) return { pl: r[2], kh: +r[3] || 0, pr: +r[4] || 0, dx: sp && sp[2] != null ? +sp[2] || 0 : +r[5] || 0, ck: +r[6] || 0, kk: sp ? +sp[0] || 0 : +r[12] || 0, kdm: sp ? +sp[1] || 0 : +r[13] || 0, at: +d.updatedAt || 0, sAt: +d.stockAt || 0 }; return null; }
   } catch { }
   const s = SEED[code]; if (!s) return null;
   return { pl: s[0], kh: s[1], pr: s[2], dx: s[3], ck: s[4], kk: s[5], kdm: s[6], at: 0 };
@@ -114,13 +114,16 @@ export async function POST(req) {
   }
   if (b.action === 'set') {
     const me = session(req); if (!me) return json({ error: 'Cần đăng nhập tài khoản Planner.' }, 401);
-    const code = String(b.code || ''), f = String(b.field || ''), v = f === 'pl' ? String(b.value || '') : Number(b.value);
-    if (!(f in FIELDS) && f !== 'pl') return json({ error: 'Cột không được phép sửa.' }, 400);
-    if (f === 'pl' ? !PLS.includes(v) : (!isFinite(v) || v < 0 || v > 1e7)) return json({ error: f === 'pl' ? 'Planner không hợp lệ.' : 'Số lượng không hợp lệ.' }, 400);
+    const code = String(b.code || ''), f = String(b.field || ''), v = f === 'pl' || f === 'name' ? String(b.value || '').normalize('NFC').trim() : Number(b.value);
+    if (f === 'pr' && (me.role !== 'editor' || !isFinite(v) || v < 0 || v > 1e11)) return json({ error: me.role !== 'editor' ? 'Chỉ admindieukhien mới sửa được đơn giá.' : 'Đơn giá không hợp lệ.' }, me.role !== 'editor' ? 403 : 400);
+    if (!(f in FIELDS) && f !== 'pl' && f !== 'name' && f !== 'pr') return json({ error: 'Cột không được phép sửa.' }, 400);
+    if (f === 'name' && (me.role !== 'editor' || !v || v.length > 300)) return json({ error: me.role !== 'editor' ? 'Chỉ admindieukhien mới sửa được tên vật tư.' : 'Tên vật tư không hợp lệ.' }, me.role !== 'editor' ? 403 : 400);
+    if (f !== 'name' && f !== 'pr' && (f === 'pl' ? !PLS.includes(v) : (!isFinite(v) || v < 0 || v > 1e7))) return json({ error: f === 'pl' ? 'Planner không hợp lệ.' : 'Số lượng không hợp lệ.' }, 400);
     const base = await baseRow(code); if (!base) return json({ error: 'Không tìm thấy mã ' + code }, 404);
     const k = key('kho:edits'), curRaw = await redis('HGET', k, code);
     let cur = null; try { cur = curRaw ? JSON.parse(curRaw) : null; } catch { }
     if (cur && (cur.at || 0) < base.at) cur = null;               // đã Import Data mới hơn → bỏ bản sửa cũ
+    if (cur && base.sAt && (cur.at || 0) <= base.sAt) { cur = { ...cur }; delete cur.kk; delete cur.kdm; delete cur.dx; } // đã cập nhật SL tồn kho mới hơn
     const owner = (cur && cur.pl) || base.pl;
     if (me.role === 'planner' && owner !== me.pl) return json({ error: 'Mã này thuộc ' + owner + ', bạn chỉ sửa được mã của ' + me.pl + '.' }, 403);
     if (f === 'pl' && v === owner) return json({ error: 'Mã này đang thuộc ' + owner + ', hãy chọn Planner khác.' }, 400);
@@ -129,10 +132,16 @@ export async function POST(req) {
       await pipeline([['HSET', k, code, JSON.stringify(next)], ['LPUSH', key('kho:log'), JSON.stringify({ t: now, u: me.user, pl: owner, code, f: 'req', old: owner, v, pr: base.pr })], ['LTRIM', key('kho:log'), 0, 4999], ['INCR', key('rev')]]);
       return json({ ok: true, edit: next, pending: true });
     }
-    const old = f === 'pl' ? owner : (cur && cur[f] !== undefined ? cur[f] : base[f]);
-    const val = f === 'pl' ? v : Math.round(v * 1000) / 1000, now = Date.now();
-    const next = { ...(cur || {}), [f]: val, by: me.user, at: now }; if (f === 'pl') { if (val === base.pl) delete next.pl; delete next.req; next.mv = [...((cur && cur.mv) || []), { f: owner, to: val, t: now, u: me.user }].slice(-30); }
-    await pipeline([['HSET', k, code, JSON.stringify(next)], ['LPUSH', key('kho:log'), JSON.stringify({ t: now, u: me.user, pl: owner, code, f, old, v: val, pr: base.pr })], ['LTRIM', key('kho:log'), 0, 4999], ['INCR', key('rev')]]);
+    const old = f === 'pl' ? owner : f === 'name' ? ((cur && cur.name) || '') : (cur && cur[f] !== undefined ? cur[f] : base[f]);
+    const val = f === 'pl' || f === 'name' ? v : f === 'pr' ? Math.round(v) : Math.round(v * 1000) / 1000, now = Date.now();
+    const next = { ...(cur || {}), [f]: val, by: me.user, at: now }; let auto = null;
+    if (f === 'kk' || f === 'kdm') { // tồn kho giảm → cộng vào SL đăng ký đã xuất, không vượt SL dự kiến 2026
+      const ev = x => (cur && cur[x] !== undefined ? +cur[x] : +base[x]) || 0, oT = ev('kk') + ev('kdm'), nT = oT - ev(f) + val, dec = oT - nT, dx0 = ev('dx');
+      if (dec > 0 && base.kh > 0) { const dxn = Math.max(dx0, Math.min(base.kh, Math.round((dx0 + dec) * 1000) / 1000)); if (dxn !== dx0) { next.dx = dxn; auto = { t: now, u: me.user, pl: owner, code, f: 'dx', old: dx0, v: dxn, pr: base.pr, auto: 1 }; } }
+    }
+    if (f === 'pl') { if (val === base.pl) delete next.pl; delete next.req; next.mv = [...((cur && cur.mv) || []), { f: owner, to: val, t: now, u: me.user }].slice(-30); }
+    if (f === 'name' || f === 'pr') { await pipeline([['HSET', k, code, JSON.stringify(next)], ['INCR', key('rev')]]); return json({ ok: true, edit: next }); }
+    await pipeline([['HSET', k, code, JSON.stringify(next)], ['LPUSH', key('kho:log'), JSON.stringify({ t: now, u: me.user, pl: owner, code, f, old, v: val, pr: base.pr })], ...(auto ? [['LPUSH', key('kho:log'), JSON.stringify(auto)]] : []), ['LTRIM', key('kho:log'), 0, 4999], ['INCR', key('rev')]]);
     return json({ ok: true, edit: next });
   }
   return json({ error: 'Thao tác lạ' }, 400);
