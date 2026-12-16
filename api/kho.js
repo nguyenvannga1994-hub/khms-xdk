@@ -84,6 +84,24 @@ export async function POST(req) {
     if (u.role === 'editor') h.append('Set-Cookie', makeEditCookie());   // admin dùng chung cho cả trang Kế hoạch mua sắm
     return new Response(JSON.stringify({ ok: true, me: u }), { status: 200, headers: h });
   }
+  /* Trang 3 – Rà soát tối ưu hóa VT ĐK: Planner chọn Đề xuất / ghi chú cho từng dòng (khóa = STT) */
+  if (b.action === 'rsget') {
+    const a = await redis('HGETALL', key('rs:edits')) || []; const e = {};
+    for (let i = 0; i < a.length; i += 2) { try { e[a[i]] = JSON.parse(a[i + 1]); } catch { } }
+    return json({ e, me: session(req) });
+  }
+  if (b.action === 'rsset') {
+    const me = session(req); if (!me) return json({ error: 'Cần đăng nhập tài khoản Planner để nhập rà soát.' }, 401);
+    const stt = String(b.stt || ''), f = String(b.field || ''); let v = String(b.value ?? '').normalize('NFC').trim().slice(0, 500);
+    if (!/^\d{1,6}$/.test(stt)) return json({ error: 'Dòng không hợp lệ.' }, 400);
+    if (!['o', 'k', 'p', 'q', 'z', 'a'].includes(f)) return json({ error: 'Cột không hợp lệ.' }, 400);
+    if (f === 'a') { v = v.replace(/\s/g, '').replace(',', '.'); if (v && !/^\d+(\.\d+)?$/.test(v)) return json({ error: 'SL tồn kho thực tế phải là số ≥ 0.' }, 400); }
+    if (f === 'o' && v && !['Phục hồi (Nhà máy)', 'Phục hồi (Thuê dịch vụ)', 'Thanh lý', 'Giữ lại sử dụng'].includes(v)) return json({ error: 'Đề xuất không hợp lệ.' }, 400);
+    const k = key('rs:edits'), raw = await redis('HGET', k, stt); let cur = {}; try { cur = raw ? JSON.parse(raw) : {}; } catch { }
+    const next = { ...cur, [f]: v, by: me.user, at: Date.now() };
+    await pipeline([['HSET', k, stt, JSON.stringify(next)], ['LPUSH', key('rs:log'), JSON.stringify({ t: next.at, u: me.user, stt, f, old: cur[f] ?? null, v })], ['LTRIM', key('rs:log'), 0, 4999]]);
+    return json({ ok: true, edit: next });
+  }
   if (b.action === 'undo') {
     const me = session(req); if (!me) return json({ error: 'Cần đăng nhập tài khoản Planner.' }, 401);
     const code = String(b.code || ''), base = await baseRow(code); if (!base) return json({ error: 'Không tìm thấy mã ' + code }, 404);
