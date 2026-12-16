@@ -89,6 +89,7 @@ export async function POST(req) {
     const code = String(b.code || ''), base = await baseRow(code); if (!base) return json({ error: 'Không tìm thấy mã ' + code }, 404);
     const k = key('kho:edits'), curRaw = await redis('HGET', k, code); let cur = null; try { cur = curRaw ? JSON.parse(curRaw) : null; } catch { }
     if (!cur || !cur.pl || (cur.at || 0) < base.at) return json({ error: 'Mã này không có lần chuyển Planner nào để hoàn tác.' }, 400);
+    if (base.sAt && (cur.at || 0) <= base.sAt) { cur = { ...cur }; delete cur.kk; delete cur.kdm; delete cur.dx; } // bản sửa SL cũ hơn lần cập nhật tồn kho → không làm sống lại
     const lg = await redis('LRANGE', key('kho:log'), 0, 4999); let last = null;
     for (const x of lg || []) { let o; try { o = typeof x === 'string' ? JSON.parse(x) : x; } catch { continue; } if (o.code === code && o.f === 'pl') { last = o; break; } }
     if (!last || last.v !== cur.pl) return json({ error: 'Không tìm thấy lần chuyển gần nhất.' }, 400);
@@ -103,6 +104,7 @@ export async function POST(req) {
     const code = String(b.code || ''), base = await baseRow(code); if (!base) return json({ error: 'Không tìm thấy mã ' + code }, 404);
     const k = key('kho:edits'), curRaw = await redis('HGET', k, code); let cur = null; try { cur = curRaw ? JSON.parse(curRaw) : null; } catch { }
     if (!cur || !cur.req || (cur.at || 0) < base.at) return json({ error: 'Mã này không có đề nghị chuyển nào đang chờ.' }, 400);
+    if (base.sAt && (cur.at || 0) <= base.sAt) { cur = { ...cur }; delete cur.kk; delete cur.kdm; delete cur.dx; } // bản sửa SL cũ hơn lần cập nhật tồn kho → không làm sống lại
     const rq = cur.req, owner = cur.pl || base.pl, now = Date.now();
     if (b.action === 'approve' && me.role !== 'editor') return json({ error: 'Chỉ admindieukhien mới duyệt được.' }, 403);
     if (b.action === 'reject' && me.role !== 'editor' && rq.by !== me.user) return json({ error: 'Chỉ người đề nghị hoặc admindieukhien mới hủy được.' }, 403);
