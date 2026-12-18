@@ -1665,6 +1665,7 @@ body.shooting .kstar{display:none}
 #kho .ktb tr.kfr th{z-index:3}#kho .ktb tr.kfr th select,#kho .ktb tr.kfr th input,#kho .ktb tr.kfr th .kmsb{position:relative;z-index:0}
 #kho .ktb tbody td:nth-child(3){z-index:2;box-shadow:2px 0 4px rgba(0,0,0,.25)}
 .cpw{display:flex;gap:3px;align-items:center}.cpw input{flex:1;min-width:0}.cpb{all:unset;flex:none;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;border-radius:5px;font-size:13px;font-weight:700;color:#0f766e;background:light-dark(#fff,#16233a);border:1px solid light-dark(#99d8cf,#2f5551);transition:transform .15s,background .15s}.cpb:hover{background:#0f766e;color:#fff;transform:scale(1.08)}.cpb.ok{background:#16a34a;color:#fff;border-color:#16a34a}
+.tbar .acts>#bClear{gap:6px}.tbar .acts>#bClear .bci{display:inline-flex;color:#dc2626}.tbar .acts>#bClear .bci svg{animation:krspin 4s linear infinite;transform-origin:50% 50%}.tbar .acts>#bClear .bce{font-style:normal;font-size:9.5px;font-weight:600;padding:1px 5px;border-radius:4px;border:1px solid light-dark(#cdd7e4,#33445f);color:var(--mute)}.tbar .acts>#bClear.act{border-color:#dc2626!important;color:#dc2626!important;background-color:light-dark(#fef2f2,#2a1414)!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)!important}.tbar .acts>#bClear.act .bce{border-color:#fca5a5;color:#dc2626}@keyframes krspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.tbar .acts>#bClear .bci svg{animation:none}}@media (max-width:640px){.tbar .acts>#bClear .bce{display:none}}
 </style>
 </head>
 <body>
@@ -1713,7 +1714,7 @@ body.shooting .kstar{display:none}
       <select id="fKind" aria-label="Chuyển tiếp/Mới"><option value="">Chuyển tiếp & Mới</option><option>Chuyển tiếp</option><option>Mới</option></select>
       <select id="fBdtt" aria-label="Nhu cầu BDTT"><option value="">Mọi nhu cầu</option><option value="1">Phục vụ BDTT</option><option value="0">Không phục vụ BDTT</option></select>
       <button class="btn sm hide" id="bCats" type="button" aria-hidden="true" tabindex="-1">Chủng loại</button>
-      <button class="btn sm hide" id="bFit" type="button" aria-hidden="true" tabindex="-1">Vừa màn hình</button><button class="btn sm" id="bClear" type="button">Xóa bộ lọc</button>
+      <button class="btn sm hide" id="bFit" type="button" aria-hidden="true" tabindex="-1">Vừa màn hình</button><button class="btn sm" id="bClear" type="button" title="Bỏ tất cả bộ lọc (hoặc nhấn Esc)"><i class="bci"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></i>Reset<em class="bce">Esc</em></button>
     </div>
   </div>
   <div class="tablecard"><div class="scroll">
@@ -3589,7 +3590,7 @@ bindF('fCode','code',true,150);bindF('fName','name',true,150);bindF('fCat','cat'
 $('bFit').addEventListener('click',()=>{try{localStorage.removeItem(COLK)}catch(x){}initCols(true)});
 $('bClear').addEventListener('click',()=>clearFilters('*'));
 const FMAP=[['code','fCode','Mã'],['name','fName','Tìm'],['cat','fCat','Chủng loại'],['owner','fOwner','Đầu mối'],['st','fSt','Tình trạng'],['pri','fPri','Ưu tiên'],['kind','fKind','Loại'],['bdtt','fBdtt','Nhu cầu'],['late','fLate','Hạn giao']];
-function renderChips(){{const hb=document.querySelector('[data-ownall]');if(hb){const on=FMAP.some(([k])=>F[k]);hb.classList.toggle('on',on);hb.title=on?'Bấm để xem sơ đồ các đầu mối, đơn hàng và PR đang lọc':'Bấm để xem sơ đồ theo đầu mối'}}const box=$('fchips');if(!box)return;const on=FMAP.filter(([k])=>F[k]);
+function renderChips(){{const bc=document.getElementById('bClear');if(bc)bc.classList.toggle('act',FMAP.some(([k])=>F[k]))}{const hb=document.querySelector('[data-ownall]');if(hb){const on=FMAP.some(([k])=>F[k]);hb.classList.toggle('on',on);hb.title=on?'Bấm để xem sơ đồ các đầu mối, đơn hàng và PR đang lọc':'Bấm để xem sơ đồ theo đầu mối'}}const box=$('fchips');if(!box)return;const on=FMAP.filter(([k])=>F[k]);
   const lab=(id,v)=>{const el=$(id);const one=x=>{if(el&&el.tagName==='SELECT'){const o=[...el.options].find(y=>y.value===x);return o?o.text:x}return x};const p=String(v).split(FSEP);return p.length>2?p.slice(0,2).map(one).join(', ')+' +'+(p.length-2):p.map(one).join(', ')};
   box.innerHTML=on.length?`<span class="fcl">Đang lọc:</span>${on.map(([k,id,t])=>`<button type="button" class="fchip" data-fclr="${k}" title="Bỏ lọc ${esc(t)}"><span>${esc(t)}: <b>${esc(lab(id,F[k]))}</b></span><i aria-hidden="true">✕</i></button>`).join('')}${on.length>1?`<button type="button" class="fchip all" data-fclr="*">Bỏ tất cả lọc <i aria-hidden="true">✕</i></button>`:''}<span class="fesc">hoặc nhấn Esc</span>`:'';
   box.classList.toggle('hide',!on.length);
