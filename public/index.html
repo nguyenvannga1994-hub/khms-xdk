@@ -1676,6 +1676,7 @@ body.shooting .kstar{display:none}
 .c27c .c27k span b.c27pr{display:inline;font-size:inherit!important;color:light-dark(#b45309,#fbbf24)}
 .c27c .c27nh{display:inline-block;padding:0 7px;border-radius:999px;background:light-dark(#f1f5f9,#1a2740);color:var(--mute);font-weight:700}.c27c .c27b{text-align:right}@media (max-width:700px){.c27c .c27k{grid-template-columns:1fr 1fr!important}.c27c .c27b{text-align:left}}
 .osx .osbi i{cursor:pointer;transition:filter .15s}.osx .osbi i:hover{filter:brightness(1.12) saturate(1.2)}
+/* ô tick Chuyển tiếp 2027: chỉ người đăng nhập (có quyền sửa) mới thấy để tick; người xem chỉ thấy nhãn ở đơn/PR đã đánh dấu */body.nowr .c27t:not(.on):not(.part){display:none!important}body.nowr .c27t{pointer-events:none;border-style:solid}body.nowr .c27t input{display:none}
 </style>
 </head>
 <body>
@@ -2358,7 +2359,7 @@ const kff=v=>ty(v).replace(' tỷ','tỷ').replace(' tr','tr');
 const KV=!!document.querySelector('script[src="/shim.js"]');
 K.me=null;K.ed={};K.log=[];K.editing=false;
 /* quyền cao nhất: admindieukhien sửa được toàn bộ trang (kế hoạch mua sắm + tồn kho); dùng chung đăng nhập với trang tồn kho */
-window.__khoKV=KV;window.__khoAdm=()=>!!K.me&&K.me.user==='admindieukhien';window.__khoLogin=()=>kLoginDlg();window.__khoLogout=()=>kPost({action:'logout'}).then(()=>{K.me=null;if(K.on)khoRender();window.__admBar&&window.__admBar();toast('Đã đăng xuất')});
+window.__khoKV=KV;window.__khoDK=()=>!!K.me&&['dieukhien','admindieukhien'].includes(K.me.user);window.__khoAdm=()=>!!K.me&&K.me.user==='admindieukhien';window.__khoLogin=()=>kLoginDlg();window.__khoLogout=()=>kPost({action:'logout'}).then(()=>{K.me=null;if(K.on)khoRender();window.__admBar&&window.__admBar();toast('Đã đăng xuất')});
 const KEF={dx:5,kk:12,kdm:13},KEN={dx:'SL đăng ký đã xuất kho',ck:'SL cuối kỳ hiện tại',kk:'SL kho BDSC',kdm:'SL kho ĐM',pl:'Planner'};
 const KUN={lyngoclinh:'Lý Ngọc Lĩnh',nguyenthanhhai:'Nguyễn Thanh Hải',voquangminh:'Võ Quang Minh',dieukhien:'Planner Điều khiển',admin:'Quản trị',admindieukhien:'Quản trị'};
 function kEd(code,d){const e=K.ed[code];if(!e)return null;const at=+((d&&d.updatedAt)||0);if(!((e.at||0)>at))return null;/* bản sửa SL tồn/đã xuất cũ hơn lần Import tồn kho → bỏ, để lần ghi sau (đề nghị chuyển, duyệt…) không làm sống lại số cũ */const sAt=+((d&&d.stockAt)||0);if(sAt&&(e.kk!==undefined||e.kdm!==undefined||e.dx!==undefined)){if((e.at||0)<=sAt){const x={...e};delete x.kk;delete x.kdm;delete x.dx;return x}/* số SL chỉ hợp lệ nếu có lần sửa SL đó sau lần Import tồn kho (chặn số cũ bị “sống lại” khi đề nghị chuyển / duyệt ghi đè thời gian) */if(Array.isArray(K.log)&&K.log.length){let x=null;for(const f of ['kk','kdm','dx'])if(e[f]!==undefined&&!K.log.some(l=>l&&l.code===code&&l.f===f&&l.t>sAt)){x=x||{...e};delete x[f]}if(x)return x}}return e}
@@ -3686,7 +3687,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
   if(!db){clearTimeout(timer);banner('Không tải được dữ liệu.');$('hLead').textContent='';return}
   claude.use('assets').then(a=>{assets=a;if(openId)renderFiles(S.items.get(openId)||{})}).catch(()=>{});
   claude.use('downloads').then(d=>{downloads=d}).catch(()=>{});
-  claude.use('user').then(async u=>{if(u){try{me=await u.id()}catch(e){}try{if(await u.can('data.write')===false){$('bNew').classList.add('hide');$('sbNew').classList.add('hide');toast('Đang ở chế độ chỉ xem. Bấm “🔒 Đăng nhập để sửa” ở góc dưới bên trái để cập nhật.')}}catch(e){}}}).catch(()=>{});
+  window.__c27Vis=()=>{const ok=!!window.__khmsCW||!!(window.__khoDK&&window.__khoDK());if(document.body.classList.contains('nowr')===ok)document.body.classList.toggle('nowr',!ok)};document.body.classList.add('nowr');setInterval(()=>window.__c27Vis(),1500);claude.use('user').then(async u=>{if(u){try{me=await u.id()}catch(e){}try{const cw=await u.can('data.write');window.__khmsCW=cw!==false;window.__c27Vis&&window.__c27Vis();if(cw===false){$('bNew').classList.add('hide');$('sbNew').classList.add('hide');toast('Đang ở chế độ chỉ xem. Bấm “🔒 Đăng nhập để sửa” ở góc dưới bên trái để cập nhật.')}}catch(e){}}}).catch(()=>{});
   const got={o:false,i:false};
   const onErr=e=>{clearTimeout(timer);banner('Mất kết nối dữ liệu ('+((e&&e.code)||'lỗi')+'). Hãy tải lại trang.')};
   const sub=(col,key,mapKey)=>db.collection(col).onSnapshot(snap=>{
