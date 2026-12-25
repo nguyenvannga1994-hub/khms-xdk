@@ -4730,5 +4730,28 @@ html body #pmain #kpis .kpi:nth-child(2){--kb:light-dark(#5eead4,#0f9488)}
 html body #pmain #kpis .kpi:nth-child(3){--kb:light-dark(#fcd34d,#b45309)}
 html body #pmain #kpis .kpi:nth-child(4){--kb:light-dark(#fca5a5,#b91c1c)}
 html body #pmain #kpis .kpi:hover{border-color:color-mix(in srgb,var(--kb) 70%,#0f172a)!important}
+</style><style id="kpiMob">
+@media(max-width:700px){
+ html body #pmain .kpis .kpi{padding:10px 12px!important;min-height:0!important}
+ html body #pmain .kpis .kpi::after{top:10px!important;right:10px!important;margin-top:0!important;width:26px!important;height:26px!important;border-radius:8px!important;background-size:15px 15px!important}
+ html body #pmain .kpis .kpi>span{display:block;padding-right:30px;font-size:10.5px!important;line-height:1.3}
+ html body #pmain .kpis .kpi>b{font-size:20px!important;padding-right:0}
+ html body #pmain .kpis .kpi>small{display:block;font-size:11px!important;line-height:1.35;padding-right:0!important}
+ html body #pmain .kpis .kpi .kgo{display:inline-block;margin:2px 0 0!important;position:static!important;font-size:10px!important}
+ .mshead .acts{flex-wrap:wrap!important;width:100%}
+ .mshead .acts>*{flex:1 1 auto;min-width:0}
+ .mshead .acts .yrw{flex:1 1 100%}
+}
+</style><style id="mobFix2">
+@media(max-width:700px){
+ table.fx tfoot td{position:static!important}
+ table.fx tfoot td:first-child{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+ #kho .kpanel.k6slot{height:auto!important;max-height:none!important;overflow:visible!important}
+ #kho .k6slot .k6vw,#kho .k6slot .k6sw{height:auto!important;max-height:none!important}
+ html body #kho .kpanel.k6slot .k6vw{flex:none!important;overflow:visible!important;min-height:0!important}
+ html body #kho .kpanel.k6slot{height:auto!important}
+ #kho .kpanel{overflow:visible}
+ body{overflow-x:hidden}
+}
 </style></body>
 </html>
