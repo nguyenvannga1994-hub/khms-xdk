@@ -62,10 +62,11 @@ const tries = globalThis.__khoTries || (globalThis.__khoTries = new Map());
 
 export async function GET(req) {
   const me = session(req);
-  const [ed, lg] = await pipeline([['HGETALL', key('kho:edits')], ['LRANGE', key('kho:log'), 0, 2999]]);
+  const [ed, lg, tlr] = await pipeline([['HGETALL', key('kho:edits')], ['LRANGE', key('kho:log'), 0, 2999], ['HGETALL', key('kho:tl')]]);
+  const tl = {}; const ta = tlr || []; for (let i = 0; i < ta.length; i += 2) { try { tl[ta[i]] = JSON.parse(ta[i + 1]); } catch { } }
   const edits = {}; const a = ed || []; for (let i = 0; i < a.length; i += 2) { try { edits[a[i]] = JSON.parse(a[i + 1]); } catch { } }
   const log = (lg || []).map(x => { try { return typeof x === 'string' ? JSON.parse(x) : x; } catch { return null; } }).filter(Boolean);
-  return json({ me, edits, log });
+  return json({ me, edits, log, tl });
 }
 
 export async function POST(req) {
@@ -101,6 +102,19 @@ export async function POST(req) {
     const next = { ...cur, [f]: v, by: me.user, at: Date.now() };
     await pipeline([['HSET', k, stt, JSON.stringify(next)], ['LPUSH', key('rs:log'), JSON.stringify({ t: next.at, u: me.user, stt, f, old: cur[f] ?? null, v })], ['LTRIM', key('rs:log'), 0, 4999]]);
     return json({ ok: true, edit: next });
+  }
+  /* Trang 2 – chọn / bỏ chọn vật tư thanh lý: admindieukhien mọi mã, Planner chỉ mã của mình */
+  if (b.action === 'tlset') {
+    const me = session(req); if (!me) return json({ error: 'Cần đăng nhập tài khoản Planner hoặc admindieukhien.' }, 401);
+    const code = String(b.code || '').trim(), on = !!b.v;
+    if (!/^[0-9A-Za-z._-]{3,30}$/.test(code)) return json({ error: 'Mã vật tư không hợp lệ.' }, 400);
+    const base = await baseRow(code); if (!base) return json({ error: 'Không tìm thấy mã ' + code }, 404);
+    const er = await redis('HGET', key('kho:edits'), code); let cur = null; try { cur = er ? JSON.parse(er) : null; } catch { }
+    const owner = (cur && cur.pl && (cur.at || 0) >= base.at) ? cur.pl : base.pl;
+    if (me.role !== 'editor' && me.pl !== owner) return json({ error: 'Mã này thuộc ' + owner + ': chỉ Planner ' + owner + ' hoặc admindieukhien mới được chọn thanh lý.' }, 403);
+    const now = Date.now(), rec = { v: on, pl: owner, by: me.user, at: now };
+    await pipeline([['HSET', key('kho:tl'), code, JSON.stringify(rec)], ['INCR', key('rev')]]);
+    return json({ ok: true, tl: rec });
   }
   if (b.action === 'undo') {
     const me = session(req); if (!me) return json({ error: 'Cần đăng nhập tài khoản Planner.' }, 401);
