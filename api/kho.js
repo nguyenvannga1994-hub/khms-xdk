@@ -4,20 +4,10 @@ import { pipeline, redis, key, json, sameOrigin, canWrite, clientInfo, makeCooki
 import { SEED } from './_kho_seed.js';
 
 // Mặc định (mật khẩu đã băm). Có thể thay bằng biến môi trường KHO_USERS = "user:matkhau:Tên Planner;user2:..."
-const DEF = {
-  admindieukhien: { pl: 'admin', salt: '21940fcaebaf5021', hash: '0e79a1b681f91c2bf15640b33e9793043f4c913992dc51ad5f9e1b9a4d7bd021' },
-  lyngoclinh: { pl: 'Lý Ngọc Lĩnh', salt: '092df99c4e27b731', hash: 'ac6a3b49ab527f08371d63e3666f5a3e470e69943ed77362e1a4d2267d5a8b84' },
-  nguyenthanhhai: { pl: 'Nguyễn Thanh Hải', salt: '1bc18dd4995f99a2', hash: 'dc8780a40274daf05bf59d20ce80e63d8190c0d3da09764c70c1c55928fa5053' },
-  voquangminh: { pl: 'Võ Quang Minh', salt: '37c42f29593019de', hash: 'b14a8fead78600f5e94b567a32b407771ca00c3764784b68056bfdda0be6edc8' },
-  dieukhien: { pl: 'Planner Điều khiển', salt: '24370f3c4eeb42c6', hash: '48856075ce71244a14abca3ad1d534007ce990237fd13e51df9225ac7841853f' }
+const DEF = {   // chỉ giữ duy nhất tài khoản quản trị admindieukhien (đã bỏ các tài khoản Planner và dieukhien)
+  admindieukhien: { pl: 'admin', salt: '21940fcaebaf5021', hash: '0e79a1b681f91c2bf15640b33e9793043f4c913992dc51ad5f9e1b9a4d7bd021' }
 };
-function users() {
-  const env = process.env.KHO_USERS;
-  if (!env) return DEF;
-  const o = {};
-  for (const part of env.split(';')) { const [u, p, ...pl] = part.split(':'); if (u && p) o[u.trim().toLowerCase()] = { pl: pl.join(':').trim(), pass: p }; }
-  return o;
-}
+function users() { return DEF; }   // chỉ admindieukhien / admin123 (bỏ qua KHO_USERS)
 export function checkUser(u, p) {
   const rec = users()[String(u || '').trim().toLowerCase()];
   if (!rec) return null;
@@ -30,13 +20,13 @@ export function checkUser(u, p) {
 }
 const SECRET = process.env.SESSION_SECRET || process.env.EDIT_PASSWORD || 'dev-secret';
 const sign = v => crypto.createHmac('sha256', 'kho|' + SECRET).update(v).digest('base64url');
-function makeCookie(user, days = 30) {
+export function makeCookie(user, days = 30) {
   const exp = Date.now() + days * 864e5, v = user + '.' + exp;
   return `khms_k=${v}.${sign(v)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${days * 86400}`;
 }
 function session(req) {
   const k = sessionK(req); if (k) return k;
-  if (canWrite(req)) return { role: 'editor', user: 'admin', pl: '' };
+  if (canWrite(req)) return { role: 'editor', user: 'admindieukhien', pl: '' };   // đăng nhập ở trang 1 = admindieukhien cho cả 4 trang
   return null;
 }
 export function sessionK(req) {

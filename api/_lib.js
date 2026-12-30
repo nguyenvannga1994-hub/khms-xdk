@@ -49,13 +49,13 @@ export const usingMemory = () => !URL_ || !TOKEN;
 
 // ---- xác thực ----
 const SECRET = process.env.SESSION_SECRET || process.env.EDIT_PASSWORD || 'dev-secret';
-const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('base64url');
+const sign = v => crypto.createHmac('sha256', 'v2|' + SECRET).update(v).digest('base64url');   // v2: vô hiệu các phiên đăng nhập bằng mật khẩu cũ
 export function makeCookie(days = 30) {
   const exp = Date.now() + days * 864e5, v = 'editor.' + exp;
   return `khms_s=${v}.${sign(v)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${days * 86400}`;
 }
 export function canWrite(req) {
-  if (!process.env.EDIT_PASSWORD) return false;
+  if (!process.env.SESSION_SECRET && !process.env.EDIT_PASSWORD) return false;
   const m = /(?:^|;\s*)khms_s=([^;]+)/.exec(req.headers.get('cookie') || '');
   if (!m) return false;
   const p = m[1].split('.'); if (p.length !== 3) return false;
