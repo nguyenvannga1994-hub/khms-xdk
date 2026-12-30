@@ -122,7 +122,7 @@
 
   /* ---------------- thống kê truy cập ---------------- */
   let vid = ''; try { vid = localStorage.getItem('khms-vid') || ''; if (!/^[\w-]{6,40}$/.test(vid)) { vid = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('khms-vid', vid); } } catch (e) { vid = ''; }
-  (() => {
+  (() => { return;   /* đã bỏ thống kê truy cập */
     let hid = '', acc = 0;
     try { hid = sessionStorage.getItem('khms-hid') || ''; acc = +sessionStorage.getItem('khms-dur') || 0; } catch (e) { }
     if (!hid) {
@@ -177,7 +177,12 @@ body.shooting #khStatB{display:none!important}body:has(.ovl,.modal,#khStat) #khS
 #khStat table{min-width:0!important;width:100%!important;table-layout:auto!important}#khStat th,#khStat td{width:auto!important;min-width:0!important;position:static!important;background:none!important}#khStat thead th{background:#f3fbf9!important;position:sticky!important;top:0}
 @media (max-width:640px){#khStat{padding:8px}#khStat .bx{padding:14px}#khStat .g{grid-template-columns:1fr}#khStat .c{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:9px 12px}#khStat .c h4{grid-column:1/-1;margin-bottom:2px}#khStat .row{flex-direction:column-reverse;align-items:flex-start;gap:0;font-size:12px;padding:3px 0}#khStat .row b,#khStat .row.s b{font-size:18px}#khStat .row.s b{font-size:15px}#khStat .ch,#khStat .xl{grid-template-columns:repeat(7,minmax(0,1fr))}#khStat .col.o,#khStat .xl .o{display:none}#khStatB{padding:8px 12px}}
 #khAuth i,#khStatB i{font-style:normal}#khStatB[hidden]{display:none!important}
-@media (max-width:640px){#khAuth,#khStatB{width:38px;height:38px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;font-size:16px;bottom:10px;opacity:.92}#khAuth .t,#khStatB .t{display:none}#khAuth{left:10px}}
+#khAuth,#khStatB{left:12px!important;min-width:38px;height:38px;padding:0 11px!important;display:inline-flex;align-items:center;justify-content:center;font-size:15px!important;line-height:1;opacity:.94;transition:opacity .15s,box-shadow .15s}
+#khAuth{bottom:12px!important}#khStatB{bottom:58px!important}
+#khAuth .t,#khStatB .t{display:inline-block;max-width:0;overflow:hidden;white-space:pre;font-size:12.5px;font-weight:600;transition:max-width .25s ease}
+#khAuth:hover .t,#khStatB:hover .t,#khAuth:focus-visible .t,#khStatB:focus-visible .t{max-width:220px}
+#khAuth:hover,#khStatB:hover{opacity:1;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+@media (hover:none){#khAuth .t,#khStatB .t{display:none}#khAuth,#khStatB{width:38px;padding:0!important}}
 @media (prefers-color-scheme:dark){#khStat .bx{background:#15211f;color:#e6f2ef}#khStat .c{background:#132522}#khStat .row b{color:#e6f2ef}#khStat .col span{color:#e6f2ef}#khStat .x{background:#15211f;color:#e6f2ef}}`;
   document.head.appendChild(css);
   let authBtn = null;
@@ -188,8 +193,8 @@ body.shooting #khStatB{display:none!important}body:has(.ovl,.modal,#khStat) #khS
     authBtn.classList.toggle('on', canWrite);
     const rb = document.getElementById('bRestore'); if (rb) rb.classList.toggle('hide', !canWrite);
     let sb = document.getElementById('khStatB');
-    if (canWrite && !sb) { sb = document.createElement('button'); sb.id = 'khStatB'; sb.type = 'button'; sb.innerHTML = '<i>📊</i><span class="t"> Thống kê truy cập</span>'; sb.title = 'Thống kê truy cập'; sb.setAttribute('aria-label', 'Thống kê truy cập'); sb.addEventListener('click', openStats); document.body.appendChild(sb); }
-    if (sb) { sb.hidden = !canWrite; requestAnimationFrame(() => { sb.style.left = (12 + authBtn.offsetWidth + 8) + 'px'; }); }
+    if (false && canWrite && !sb) { sb = document.createElement('button'); sb.id = 'khStatB'; sb.type = 'button'; sb.innerHTML = '<i>📊</i><span class="t"> Thống kê truy cập</span>'; sb.title = 'Thống kê truy cập'; sb.setAttribute('aria-label', 'Thống kê truy cập'); sb.addEventListener('click', openStats); document.body.appendChild(sb); }
+    if (sb) sb.remove();
   }
   const fmtD = d => d.slice(8, 10) + '/' + d.slice(5, 7);
   const dow = d => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(d + 'T00:00:00Z').getUTCDay()];
