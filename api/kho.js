@@ -76,8 +76,32 @@ export async function POST(req) {
     return new Response(JSON.stringify({ ok: true, me: u }), { status: 200, headers: h });
   }
   /* Trang 3 – Rà soát tối ưu hóa VT ĐK: Planner chọn Đề xuất / ghi chú cho từng dòng (khóa = STT) */
+  const RY = /^20\d\d$/.test(String(b.y || '')) && String(b.y) !== '2026' ? String(b.y) : '';
+  const rsK = n => key(RY ? n + ':' + RY : n);
+  if (b.action === 'rsyears') {
+    const ys = await redis('SMEMBERS', key('rs:years')) || [];
+    return json({ years: ['2026', ...ys.filter(y => y !== '2026')].sort() });
+  }
+  if (b.action === 'rsaddyear') {
+    const me = session(req); if (!me || me.role !== 'editor') return json({ error: 'Chỉ admindieukhien mới được thêm năm rà soát.' }, 403);
+    const y = String(b.y || ''); if (!/^20\d\d$/.test(y)) return json({ error: 'Năm không hợp lệ.' }, 400);
+    await redis('SADD', key('rs:years'), y); return json({ ok: true });
+  }
+  if (b.action === 'rsbaseget') {
+    if (!RY) return json({ rows: null });
+    const raw = await redis('GET', rsK('rs:base')); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch { }
+    return json({ d });
+  }
+  if (b.action === 'rsbase') {
+    const me = session(req); if (!me || me.role !== 'editor') return json({ error: 'Chỉ admindieukhien mới được Import danh sách rà soát.' }, 403);
+    if (!RY) return json({ error: 'Năm 2026 dùng danh sách gốc, không thay được.' }, 400);
+    const rows = Array.isArray(b.rows) ? b.rows.slice(0, 20000) : []; if (!rows.length) return json({ error: 'File không có dòng nào.' }, 400);
+    const d = { asOf: String(b.asOf || '').slice(0, 40), src: String(b.src || '').slice(0, 120), due: String(b.due || '').slice(0, 40), rows: rows.map(r => Array.isArray(r) ? r.slice(0, 11).map(x => typeof x === 'number' ? x : String(x ?? '').normalize('NFC').slice(0, 300)) : []) };
+    await pipeline([['SET', rsK('rs:base'), JSON.stringify(d)], ['SADD', key('rs:years'), RY]]);
+    return json({ ok: true, n: d.rows.length });
+  }
   if (b.action === 'rsget') {
-    const a = await redis('HGETALL', key('rs:edits')) || []; const e = {};
+    const a = await redis('HGETALL', rsK('rs:edits')) || []; const e = {};
     for (let i = 0; i < a.length; i += 2) { try { e[a[i]] = JSON.parse(a[i + 1]); } catch { } }
     return json({ e, me: session(req) });
   }
@@ -85,13 +109,38 @@ export async function POST(req) {
     const me = session(req); if (!me) return json({ error: 'Cần đăng nhập tài khoản Planner để nhập rà soát.' }, 401);
     const stt = String(b.stt || ''), f = String(b.field || ''); let v = String(b.value ?? '').normalize('NFC').trim().slice(0, 500);
     if (!/^\d{1,6}$/.test(stt)) return json({ error: 'Dòng không hợp lệ.' }, 400);
-    if (!['o', 'k', 'p', 'q', 'z', 'a'].includes(f)) return json({ error: 'Cột không hợp lệ.' }, 400);
+    if (!['o', 'k', 'p', 'q', 'z', 'a', 'mt', 'dv', 'sty', 'ct', 'kp', 'mp', 'ha', 'nh'].includes(f)) return json({ error: 'Cột không hợp lệ.' }, 400);
+    if ((f === 'ct' || f === 'mp') && v && !/^x$/i.test(v)) return json({ error: 'Cột này chỉ nhập X hoặc để trống.' }, 400);
+    if (f === 'kp') { v = v.replace('%', '').replace(',', '.').trim(); if (v && !(/^\d+(\.\d+)?$/.test(v) && +v <= 100)) return json({ error: 'Kém PC nhập % từ 0 đến 100.' }, 400); }
     if (f === 'a') { v = v.replace(/\s/g, '').replace(',', '.'); if (v && !/^\d+(\.\d+)?$/.test(v)) return json({ error: 'SL tồn kho thực tế phải là số ≥ 0.' }, 400); }
     if (f === 'o' && v && !['Phục hồi (Nhà máy)', 'Phục hồi (Thuê dịch vụ)', 'Thanh lý', 'Giữ lại sử dụng'].includes(v)) return json({ error: 'Đề xuất không hợp lệ.' }, 400);
-    const k = key('rs:edits'), raw = await redis('HGET', k, stt); let cur = {}; try { cur = raw ? JSON.parse(raw) : {}; } catch { }
+    const k = rsK('rs:edits'), raw = await redis('HGET', k, stt); let cur = {}; try { cur = raw ? JSON.parse(raw) : {}; } catch { }
     const next = { ...cur, [f]: v, by: me.user, at: Date.now() };
-    await pipeline([['HSET', k, stt, JSON.stringify(next)], ['LPUSH', key('rs:log'), JSON.stringify({ t: next.at, u: me.user, stt, f, old: cur[f] ?? null, v })], ['LTRIM', key('rs:log'), 0, 4999]]);
+    await pipeline([['HSET', k, stt, JSON.stringify(next)], ['LPUSH', rsK('rs:log'), JSON.stringify({ t: next.at, u: me.user, stt, f, old: cur[f] ?? null, v })], ['LTRIM', rsK('rs:log'), 0, 4999]]);
     return json({ ok: true, edit: next });
+  }
+  /* Trang 3 – Import Excel rà soát: chỉ admindieukhien, ghi nhiều dòng một lần (khóa = STT) */
+  if (b.action === 'rsbulk') {
+    const me = session(req); if (!me || me.role !== 'editor') return json({ error: 'Chỉ tài khoản admindieukhien mới được Import dữ liệu rà soát.' }, 403);
+    const items = Array.isArray(b.items) ? b.items.slice(0, 6000) : []; if (!items.length) return json({ error: 'Không có dòng nào để ghi.' }, 400);
+    const OK = ['Phục hồi (Nhà máy)', 'Phục hồi (Thuê dịch vụ)', 'Thanh lý', 'Giữ lại sử dụng'];
+    const k = rsK('rs:edits'), cur = {}; const a = await redis('HGETALL', k) || []; for (let i = 0; i < a.length; i += 2) { try { cur[a[i]] = JSON.parse(a[i + 1]); } catch { } }
+    const now = Date.now(), cmds = []; let n = 0;
+    for (const it of items) {
+      const stt = String(it && it.stt || ''); if (!/^\d{1,6}$/.test(stt) || !it.f || typeof it.f !== 'object') continue;
+      const nx = { ...(cur[stt] || {}) }; let ch = 0;
+      for (const f of ['o', 'k', 'p', 'q', 'z', 'a', 'mt', 'dv', 'sty', 'ct', 'kp', 'mp', 'ha', 'nh']) {
+        if (!(f in it.f)) continue; let v = String(it.f[f] ?? '').normalize('NFC').trim().slice(0, 500);
+        if (f === 'a') { v = v.replace(/\s/g, '').replace(',', '.'); if (v && !/^\d+(\.\d+)?$/.test(v)) continue; }
+        if (f === 'o' && v && !OK.includes(v)) continue;
+        if ((f === 'ct' || f === 'mp') && v && !/^x$/i.test(v)) continue;
+        if (f === 'kp') { v = v.replace('%', '').replace(',', '.').trim(); if (v && !(/^\d+(\.\d+)?$/.test(v) && +v <= 100)) continue; }
+        if (String(nx[f] ?? '') !== v) { nx[f] = v; ch = 1; }
+      }
+      if (ch) { nx.by = me.user; nx.at = now; cmds.push(['HSET', k, stt, JSON.stringify(nx)]); n++; }
+    }
+    if (cmds.length) { cmds.push(['LPUSH', rsK('rs:log'), JSON.stringify({ t: now, u: me.user, stt: '*', f: 'import', v: n + ' dòng' })], ['LTRIM', rsK('rs:log'), 0, 4999]); for (let i = 0; i < cmds.length; i += 400) await pipeline(cmds.slice(i, i + 400)); }
+    return json({ ok: true, n });
   }
   /* Trang 2 – chọn / bỏ chọn vật tư thanh lý: admindieukhien mọi mã, Planner chỉ mã của mình */
   if (b.action === 'tlset') {

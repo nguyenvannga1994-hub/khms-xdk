@@ -34,6 +34,8 @@ function memCmd([c, k, ...a]) {
   if (c === 'LPUSH') { const l = Array.isArray(mem.get(k)) ? mem.get(k) : []; l.unshift(...a.reverse()); mem.set(k, l); return l.length; }
   if (c === 'LTRIM') { const l = Array.isArray(mem.get(k)) ? mem.get(k) : []; mem.set(k, l.slice(+a[0], +a[1] + 1)); return 'OK'; }
   if (c === 'LRANGE') { const l = Array.isArray(mem.get(k)) ? mem.get(k) : []; return l.slice(+a[0], +a[1] === -1 ? undefined : +a[1] + 1); }
+  if (c === 'SADD') { const st = mem.get(k) instanceof Set ? mem.get(k) : new Set(); a.forEach(x => st.add(x)); mem.set(k, st); return 1; }
+  if (c === 'SMEMBERS') return mem.get(k) instanceof Set ? [...mem.get(k)] : [];
   if (c === 'PFADD') { const st = mem.get(k) instanceof Set ? mem.get(k) : new Set(); a.forEach(x => st.add(x)); mem.set(k, st); return 1; }
   if (c === 'PFCOUNT') { const u = new Set(); [k, ...a].forEach(x => { if (mem.get(x) instanceof Set) mem.get(x).forEach(v => u.add(v)); }); return u.size; }
   const h = mem.get(k) instanceof Map ? mem.get(k) : new Map();
